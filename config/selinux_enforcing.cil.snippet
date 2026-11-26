@@ -1,0 +1,13 @@
+; Audited SELinux Enforcing CIL snippet for SensorsAidlBridge v3 (VNDK 31 vendor -> Android 17 plat)
+; Runs inside native stock MediaTek domain `mtk_hal_sensors` (already a hal_sensors_server).
+; Add file context in vendor_file_contexts:
+;   /(vendor|system/vendor)/bin/hw/android\.hardware\.sensors-service\.multihal  u:object_r:mtk_hal_sensors_exec:s0
+; Add these rules to vendor_sepolicy.cil so AIDL V3 servicemanager registration + kernel wakelocks pass Enforcing:
+
+(allow mtk_hal_sensors self (capability2 (block_suspend)))
+(allow mtk_hal_sensors sysfs_wake_lock_31_0 (file (ioctl read write getattr lock append map open)))
+(allow mtk_hal_sensors servicemanager_31_0 (binder (call transfer)))
+(allow servicemanager_31_0 mtk_hal_sensors (binder (call transfer)))
+(allow servicemanager_31_0 mtk_hal_sensors (dir (search)))
+(allow servicemanager_31_0 mtk_hal_sensors (file (read open)))
+(allow servicemanager_31_0 mtk_hal_sensors (process (getattr)))

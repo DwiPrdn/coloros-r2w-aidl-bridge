@@ -1,0 +1,9 @@
+service vendor.sensors-hal-aidl /vendor/bin/hw/android.hardware.sensors-service.multihal
+    class hal
+    user system
+    group system wakelock context_hub input
+    writepid /dev/cpuset/system-background/tasks
+    capabilities BLOCK_SUSPEND
+    rlimit rtprio 10 10
+    seclabel u:r:mtk_hal_sensors:s0
+    interface aidl android.hardware.sensors.ISensors/default
