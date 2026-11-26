@@ -161,6 +161,24 @@ adb logcat -s SensorsAidlBridge
 
 ---
 
+## Troubleshooting Guide
+
+First, enable live verbose logging:
+```bash
+adb shell setprop persist.vendor.cos.bridge.debug 1
+adb logcat -s SensorsAidlBridge SensorService ScreenOffGestureService
+```
+
+| Symptom | Likely Cause | How to Check & Fix |
+| :--- | :--- | :--- |
+| **Raise-to-Wake toggle is ON, but lifting the phone never wakes the screen** | `pickup Wakeup (33171036)` not found in MTK HAL, or ColorOS didn't activate `TYPE_TILT_DETECTOR (22)` | Run `adb shell dumpsys sensorservice \| grep -iE 'tilt\|pickup'` and check boot logs for `Loaded N sensors from MTK HAL (tilt=0x..., pickup=0x...)`. With `debug=1`, lock the phone, wait 2 seconds, lift it, and verify logs show:<br>`ISensors::activate(TILT handle=..., en=1) -> bridging via pickup`<br>`R2W: pickup Wakeup event ...`<br>`R2W: emitted TYPE_TILT_DETECTOR(..., val=0.0f) -> waking ColorOS` |
+| **R2W works once after boot, then stops working** | `ONE_SHOT` sensor not re-armed or kernel went back to suspend before SensorService processed the wake event (missing `CAP_BLOCK_SUSPEND` / `sysfs_wake_lock` SELinux permission) | Check `adb logcat -d \| grep avc:.*mtk_hal_sensors`. Ensure `.rc` has `capabilities BLOCK_SUSPEND`, `group ... wakelock`, and SELinux grants `capability2 (block_suspend)` + `sysfs_wake_lock_31_0` write. |
+| **All sensors dead (no auto-rotate, auto-brightness, compass)** | `dlopen("/vendor/lib64/hw/sensors.mediatek.V2.0.so")` failed, wrong SELinux domain, or duplicate HIDL+AIDL sensor VINTF manifests | Check `adb shell ps -AZ \| grep sensors` (must run in `u:r:mtk_hal_sensors:s0`) and `adb shell service check android.hardware.sensors.ISensors/default`. Check `logcat -d \| grep -iE 'SensorsAidlBridge\|avc:.*sensors'`. |
+| **DT2W stops working while screen is off** | ColorOS activated real Xiaomi `virtual_ps` instead of virtual `oplus_prox_priority (0x7001)` | Run `adb shell dumpsys sensorservice \| grep -A 3 -iE 'oplus_prox_priority\|virtual_ps'`. With screen off & no active call, `oplus_prox_priority` should be active while `virtual_ps` stays **inactive** (`virtual_ps untouched` in `SensorsAidlBridge` log). |
+| **Screen doesn't turn off near ear during phone calls** | Real `TYPE_PROXIMITY` (`virtual_ps`) failed to activate | With `debug=1`, place a test call and confirm `ISensors::activate(virtual_ps ..., en=1) -> direct MTK HAL` and `DT2W-Prox: mirrored active virtual_ps` appear in `SensorsAidlBridge` logs. |
+
+---
+
 ## License
 
 MIT License — see [LICENSE](LICENSE).
