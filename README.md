@@ -182,3 +182,9 @@ adb logcat -s SensorsAidlBridge SensorService ScreenOffGestureService
 ## License
 
 MIT License — see [LICENSE](LICENSE).
+
+---
+
+## Changelog
+
+- **v1.1.1**: Fix `FUTEX_WAIT_BITSET` absolute `CLOCK_MONOTONIC` deadline (eliminates 100% CPU busy-spin).

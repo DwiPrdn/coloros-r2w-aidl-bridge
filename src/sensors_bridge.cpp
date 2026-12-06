@@ -1051,11 +1051,28 @@ static void wakeLockReaderLoop() {
         if ((val & kWakeLockDataWritten) != 0) {
             continue;  // drain again immediately
         }
-        timespec timeout{};
-        timeout.tv_sec = 0;
-        timeout.tv_nsec = 250000000LL;  // 250ms periodic timeout for safety wakelock release
+        // FUTEX_WAIT_BITSET uses an ABSOLUTE CLOCK_MONOTONIC deadline (NOT relative!).
+        // Passing a relative timespec caused immediate -ETIMEDOUT and a 100% CPU busy-spin.
+        // Sleep 2s when no kernel wakelock is held (0.0% idle CPU while still handling
+        // session re-init cleanly), or 250ms while a wakelock is held for safety timeout.
+        bool wlHeld = false;
+        {
+            std::lock_guard<std::mutex> wl(gWlMutex);
+            wlHeld = gKernelWlHeld;
+        }
+        timespec deadline{};
+        clock_gettime(CLOCK_MONOTONIC, &deadline);
+        if (wlHeld) {
+            deadline.tv_nsec += 250000000LL;
+            if (deadline.tv_nsec >= 1000000000LL) {
+                deadline.tv_sec += 1;
+                deadline.tv_nsec -= 1000000000LL;
+            }
+        } else {
+            deadline.tv_sec += 2;
+        }
         if (gen == gSessionGen.load(std::memory_order_acquire)) {
-            syscall(SYS_futex, efPtr, FUTEX_WAIT_BITSET, val, &timeout, nullptr,
+            syscall(SYS_futex, efPtr, FUTEX_WAIT_BITSET, val, &deadline, nullptr,
                     kWakeLockDataWritten);
         }
     }
